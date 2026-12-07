@@ -7,7 +7,7 @@ Automatically parses IRCTC train and KSRTC bus booking confirmation emails from 
 ## 💡 What It Does
 
 - Detects booking confirmation emails from **IRCTC** and **KSRTC** in your Gmail inbox
-- Supports emails arriving **directly**, **forwarded via Cloudflare** custom domain, or **forwarded from another Gmail account**
+- Supports emails arriving **forwarded from another Gmail account**
 - Parses journey details: train/bus number, route, PNR, coach, seat, departure & arrival times
 - Creates a **Google Calendar event** on the exact journey date with full details
 - Adds a **direct link** in the event description that opens the original confirmation email
@@ -21,8 +21,16 @@ Automatically parses IRCTC train and KSRTC bus booking confirmation emails from 
 ```
 booking-to-calendar/
 │
-├── Code.gs              ← Main Apps Script (paste this into script.google.com)
-└── README.md            ← This file
+├── Code.gs <- Main Apps Script
+├── README.md
+├── .gitignore
+├── test/
+│   └── parse.test.js
+└── fixtures/                 (local, Git-ignored)
+    ├── forwarded_01.txt
+    ├── forwarded_02.txt
+    ├── ...
+    └── expected.json
 ```
 
 ---
@@ -144,7 +152,6 @@ https://mail.google.com/mail/u/0/#all/...
 |---|---|
 | Direct IRCTC email to Gmail | `irctc-booking` label → `processIRCTC()` |
 | Direct KSRTC email to Gmail | `ksrtc-booking` label → `processKSRTC()` |
-| Cloudflare forwarded to Gmail | Original sender preserved → caught by same filters above |
 | Forwarded from another Gmail | `forwarded-mail` label → `processForwarded()` detects IRCTC or KSRTC from body |
 
 ---
