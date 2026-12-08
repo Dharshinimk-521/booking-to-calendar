@@ -35,18 +35,80 @@ booking-to-calendar/
 
 ---
 
+## Evaluation
+
+I tested the email parsers on real booking emails and recorded how long the scheduled script takes to run. The parsing code was not modified for these tests. I only added a temporary helper function in the Apps Script editor to export the emails.
+
+### 1. Parser accuracy
+
+**Result: 12 of 15 emails parsed fully correctly (80%), with 0 processing errors.**
+
+| Field                     | Correct | Accuracy |
+| ------------------------- | ------- | -------- |
+| PNR                       | 13/15   | 86.67%   |
+| From                      | 15/15   | 100%     |
+| To                        | 15/15   | 100%     |
+| Train number (IRCTC only) | 9/9     | 100%     |
+| Coach (IRCTC only)        | 9/9     | 100%     |
+| Seat                      | 15/15   | 100%     |
+| Date / time               | 12/15   | 80%      |
+
+An email counts as correct only if **every** field matches.
+
+**How I measured it**
+
+1. Exported the raw text of 16 Gmail-forwarded booking emails with a short Apps Script helper.
+2. Removed personal details (names, email addresses, phone numbers) from the saved copies.
+3. For each saved email, I found the original in Gmail and copied the PNR, route, train number, coach, seat and departure time into `expected.json` by hand. The answers come from the original emails, not from the parser.
+4. `test/parse.test.js` loads `Code.gs` unchanged, runs the real parsers on every email, and compares each field with the expected value.
+
+**Scope and limits**
+
+- 15 emails evaluated: 9 IRCTC and 6 KSRTC, all forwarded through Gmail. One cancellation email was excluded because it is not a booking.
+- Direct emails and Cloudflare-forwarded emails are **not yet tested**.
+- 15 emails is a small sample, and the expected values were prepared by me.
+- The email files are not published, because they come from real bookings. See `test/expected.example.json` for the format if you want to run the tests on your own emails.
+
+**Known failures**
+
+| Case                                       | What went wrong                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 2 KSRTC emails written entirely in Kannada | The correct result is "nothing found", but the parser returned a false PNR (the word `Tickets`) and invented a date |
+| 1 IRCTC email with no departure time       | The parser assumed a default time of 22:40 instead of leaving it unknown                                            |
+
+All three are silent fallbacks: the script would create a calendar event with wrong details instead of skipping the email. These are the first things to fix.
+
+### 2. Runtime
+
+Durations come from the Apps Script **Executions** page for the 15-minute time-driven trigger. They cover the whole `parseBookingEmails()` run, including Gmail and Calendar calls, not parsing alone.
+
+| Metric                  | Result              |
+| ----------------------- | ------------------- |
+| Completed runs measured | 21 (all successful) |
+| Median                  | 3.89 s              |
+| Average                 | 5.19 s              |
+| Fastest / slowest       | 3.19 s / 18.42 s    |
+
+### Run the tests
+
+```bash
+TZ=Asia/Kolkata node test/parse.test.js
+```
+
+This needs a `fixtures/` folder with your own email text files and an `expected.json` in the format shown in `test/expected.example.json`. `TZ` is needed because the parser builds dates in local time.
+
 ## ⚙️ Setup Steps
 
 ### Step 1 — Create Gmail Labels
 
 Go to **Gmail → Settings → Labels → Create new label** and create these 4 labels:
 
-| Label | Purpose |
-|---|---|
-| `irctc-booking` | Direct IRCTC confirmation emails |
-| `ksrtc-booking` | Direct KSRTC confirmation emails |
-| `forwarded-mail` | Emails forwarded from another account containing booking info |
-| `added-to-calendar` | Auto-applied by script to prevent duplicate events |
+| Label               | Purpose                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `irctc-booking`     | Direct IRCTC confirmation emails                              |
+| `ksrtc-booking`     | Direct KSRTC confirmation emails                              |
+| `forwarded-mail`    | Emails forwarded from another account containing booking info |
+| `added-to-calendar` | Auto-applied by script to prevent duplicate events            |
 
 ---
 
@@ -55,17 +117,20 @@ Go to **Gmail → Settings → Labels → Create new label** and create these 4 
 Go to **Gmail → Settings → Filters and Blocked Addresses → Create a new filter**
 
 **Filter 1 — IRCTC direct:**
+
 - From: `ticketadmin@irctc.co.in`
 - Action: Apply label → `irctc-booking`
 - Also apply to matching conversations ✅
 
 **Filter 2 — KSRTC direct:**
+
 - From: `donotreply@ksrtc.org`
 - Action: Apply label → `ksrtc-booking`
 - Also apply to matching conversations ✅
 
 **Filter 3 — Forwarded bookings (from another Gmail/person):**
-- From: `your-other-email@gmail.com` *(the account that forwards to you)*
+
+- From: `your-other-email@gmail.com` _(the account that forwards to you)_
 - Has the words: `"From: <ticketadmin@irctc.co.in>" OR "From: Karnataka State Road Transport Corporation - KSRTC <donotreply@ksrtc.org>"`
 - Action: Apply label → `forwarded-mail`
 - Also apply to matching conversations ✅
@@ -105,18 +170,19 @@ Go to **Gmail → Settings → Filters and Blocked Addresses → Create a new fi
 
 Every calendar event created gets these automatic reminders:
 
-| When | Type |
-|---|---|
+| When          | Type          |
+| ------------- | ------------- |
 | 5 days before | Email + Popup |
 | 3 days before | Email + Popup |
-| 1 day before | Email + Popup |
-| 1 hour before | Popup |
+| 1 day before  | Email + Popup |
+| 1 hour before | Popup         |
 
 ---
 
 ## 📅 Calendar Event Format
 
 **IRCTC Train:**
+
 ```
 🚂 Train 12658 | SBC → MAS | THIRD AC
 
@@ -131,6 +197,7 @@ https://mail.google.com/mail/u/0/#all/...
 ```
 
 **KSRTC Bus:**
+
 ```
 🚌 KSRTC Bus | BENGALURU → CHENNAI
 
@@ -148,10 +215,10 @@ https://mail.google.com/mail/u/0/#all/...
 
 ## 📧 Supported Email Sources
 
-| Source | How it's handled |
-|---|---|
-| Direct IRCTC email to Gmail | `irctc-booking` label → `processIRCTC()` |
-| Direct KSRTC email to Gmail | `ksrtc-booking` label → `processKSRTC()` |
+| Source                       | How it's handled                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| Direct IRCTC email to Gmail  | `irctc-booking` label → `processIRCTC()`                                       |
+| Direct KSRTC email to Gmail  | `ksrtc-booking` label → `processKSRTC()`                                       |
 | Forwarded from another Gmail | `forwarded-mail` label → `processForwarded()` detects IRCTC or KSRTC from body |
 
 ---
@@ -180,11 +247,11 @@ Labels email "added-to-calendar" → never duplicated
 
 Google Apps Script free tier limits vs actual usage:
 
-| Resource | Free Limit | This Script |
-|---|---|---|
-| Daily runtime | 6 hours | ~5 mins/day |
-| Triggers | 20 | 1 |
-| Runs per day | Unlimited | 96 (every 15 mins) |
+| Resource      | Free Limit | This Script        |
+| ------------- | ---------- | ------------------ |
+| Daily runtime | 6 hours    | ~5 mins/day        |
+| Triggers      | 20         | 1                  |
+| Runs per day  | Unlimited  | 96 (every 15 mins) |
 
 Well within free limits — this runs comfortably forever at no cost.
 
@@ -196,6 +263,7 @@ Well within free limits — this runs comfortably forever at no cost.
 Check the execution log in Apps Script (View → Logs) — the `IRCTC parse →` line shows exactly what was parsed.
 
 **Event not created at all:**
+
 - Check that the Gmail label was applied correctly
 - Make sure `added-to-calendar` label doesn't already exist on that thread
 - Check logs for `⚠️` warning messages

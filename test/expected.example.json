@@ -1,0 +1,13 @@
+{
+  "example_01.txt": {
+    "type": "irctc", "path": "gmail",
+    "pnr": "1234567890", "from": "AAA", "to": "BBB",
+    "trainNo": "12345", "coach": "B1", "seat": "10",
+    "when": "2026-01-15 22:30"
+  },
+  "example_02.txt": {
+    "type": "ksrtc", "path": "gmail",
+    "pnr": "KS00000000", "from": "CITYONE", "to": "CITYTWO",
+    "seat": "5", "when": "2026-01-16 21:00"
+  }
+}
