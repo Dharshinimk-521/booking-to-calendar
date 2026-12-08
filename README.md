@@ -65,7 +65,7 @@ An email counts as correct only if **every** field matches.
 **Scope and limits**
 
 - 15 emails evaluated: 9 IRCTC and 6 KSRTC, all forwarded through Gmail. One cancellation email was excluded because it is not a booking.
-- Direct emails and Cloudflare-forwarded emails are **not yet tested**.
+- Direct emails are **not yet tested**. Cloudflare Email Routing is expected to behave like direct email (the original sender is preserved), but that has not been verified either.
 - 15 emails is a small sample, and the expected values were prepared by me.
 - The email files are not published, because they come from real bookings. See `test/expected.example.json` for the format if you want to run the tests on your own emails.
 
